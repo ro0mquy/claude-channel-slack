@@ -137,8 +137,10 @@ Go to **Features → OAuth & Permissions → Scopes → Bot Token Scopes** and a
 ```bash
 git clone https://github.com/retrodigio/claude-channel-slack ~/dev/claude-channel-slack
 cd ~/dev/claude-channel-slack
-bun install
+bun install   # one-time provisioning step — installs the pinned, locked dependencies
 ```
+
+> **Dependencies are installed once, during provisioning — not on every launch.** The committed `bun.lock` pins the exact dependency tree (`@slack/bolt`, `@modelcontextprotocol/sdk`, `zod`). The launch command runs `bun server.ts` directly and does **not** run `bun install`, so a transient registry hiccup or a silently-shifted dependency can never change what runs at boot. To update dependencies deliberately, run `bun install` again and commit the updated `bun.lock`.
 
 Add the server to your user-level MCP config at `~/.claude.json` under `mcpServers`:
 
@@ -148,7 +150,7 @@ Add the server to your user-level MCP config at `~/.claude.json` under `mcpServe
     "slack-channel": {
       "type": "stdio",
       "command": "bun",
-      "args": ["run", "--cwd", "/absolute/path/to/claude-channel-slack", "--silent", "start"]
+      "args": ["run", "--cwd", "/absolute/path/to/claude-channel-slack", "--silent", "server.ts"]
     }
   }
 }
