@@ -9,7 +9,7 @@ Bridge your Slack workspace into a running Claude Code session. DMs and @mention
 - **Per-thread subagent dispatch** — every unique Slack `thread_ts` spawns a dedicated subagent with its own context window. Parallel conversations stay independent; Claude never mixes up which thread it's in.
 - **Persistence across restarts** — thread state is stored on disk (`~/.claude/channels/slack/threads.json` + Claude Code's built-in subagent storage). Close your terminal, come back tomorrow, reply in a thread — the subagent wakes up with full memory of the prior conversation.
 - **Full Claude Code capability inside Slack** — subagents inherit every tool, skill, MCP server, and CLAUDE.md context from the parent session. Unlike a restricted Agent SDK bot, you get Read/Write/Edit/Bash/WebSearch/WebFetch and everything else natively.
-- **Three-tier access control** — DM pairing with code exchange, explicit allowlists, per-channel opt-in policies. Nothing responds until you authorize it.
+- **Three-tier access control** — fail-closed by default: explicit DM allowlist, per-channel allowlists, optional `pairing` code-exchange mode. Nothing responds until you authorize a specific user ID.
 - **Permission relay** — if Claude needs tool approval while you're away, you can approve/deny from Slack via Block Kit buttons or text (`yes <code>` / `no <code>`).
 - **Anti-prompt-injection design** — skills refuse to mutate access control based on channel messages; only the terminal user can pair, allow, or change policy.
 - **Renders bot & alert payloads** — inbound messages are flattened from top-level `text` plus legacy `attachments[]` and Block Kit `blocks[]` (including blocks nested inside attachments). Bot posts that put everything in attachments/blocks — VictorOps, Google Cloud Monitoring, Block Kit apps — arrive as readable text instead of an empty `(attachment)` placeholder.
@@ -180,30 +180,30 @@ Tokens are written to `~/.claude/channels/slack/.env` with permissions `600`. Th
 
 ## Quick Start
 
-### Pair your Slack account
+### Authorize your Slack account
 
-1. Open a DM with your bot in Slack and send any message.
-2. The bot replies with a pairing command — copy it.
-3. Run it in Claude Code:
-   ```
-   /slack-channel:access pair <code>
-   ```
-4. Lock down DM access to approved users only:
-   ```
-   /slack-channel:access policy allowlist
-   ```
+The bot ships **fail-closed**: the default DM policy is `allowlist` with an empty allowlist, so it answers nobody until you add yourself. Add your Slack user ID directly:
+
+```
+/slack-channel:access allow <your-user-id>
+```
+
+(Find your user ID in Slack: click your avatar → **Profile** → three-dot menu → **Copy member ID**, or see [ACCESS.md](ACCESS.md#finding-slack-user-ids).)
+
+> The bot does **not** ship in self-onboarding `pairing` mode. If you want code-exchange onboarding instead of adding IDs by hand, opt into it deliberately with `/slack-channel:access policy pairing` — but understand it lets any stranger who DMs the bot start a pairing exchange, which is unsafe next to a permission-skipping agent.
 
 ### Enable a channel
 
-To let Claude respond to @mentions in a channel:
+Channels are also **fail-closed**: opting a channel in does nothing until you add the specific users who may trigger the bot there. Both steps are required:
 
 ```
 /slack-channel:access channel add <channel-id>
+/slack-channel:access channel allow <channel-id> <your-user-id>
 ```
 
 Find the channel ID by right-clicking the channel name in Slack → **View channel details** → scroll to bottom for "Channel ID" (starts with `C` for public or `G` for private).
 
-By default, an opted-in channel requires an explicit @mention of the bot, and anyone in the channel can trigger a response via @mention. To restrict further:
+By default, an opted-in channel requires an explicit @mention of the bot, **and only the user IDs you add to that channel's allowlist** can trigger a response. An empty channel allowlist authorizes nobody. You can populate it at opt-in time:
 
 ```
 /slack-channel:access channel add <channel-id> --allow U01ABC,U02DEF
@@ -353,8 +353,8 @@ Then start each project's session with its own server name (`--channels server:s
 
 ### Three-tier gate
 
-1. **DM policy** — `pairing` (default), `allowlist`, or `disabled`. Controls who can DM the bot.
-2. **Channel policies** — per-channel opt-in map keyed by channel ID. Optionally require @mentions and/or restrict to specific users.
+1. **DM policy** — `allowlist` (default, fail-closed), `pairing`, or `disabled`. Controls who can DM the bot. Ships as `allowlist` with an empty allowlist: nobody can DM the bot until you add their user ID.
+2. **Channel policies** — per-channel opt-in map keyed by channel ID. Fail-closed: each channel requires an explicit `allowFrom` list of user IDs — an empty list authorizes nobody. Optionally require @mentions.
 3. **Outbound gate** — the `reply` / `react` / `edit_message` / `fetch_messages` tools only target channels and DMs that the inbound gate would accept. Prevents Claude from being tricked into posting to arbitrary channels.
 
 ### Trust the gate

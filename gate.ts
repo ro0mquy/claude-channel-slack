@@ -13,15 +13,20 @@ export type ChannelPolicy = {
 /**
  * Decide whether a channel message passes the channel-level access policy.
  *
- * Two senders are distinguished:
+ * FAIL-CLOSED for everyone. Both humans and bots require an explicit entry in
+ * `allowFrom` to be delivered:
  *
- *   - Humans (Slack user ids, "U…") are default-allow. An empty `allowFrom`
- *     permits any sender; a populated `allowFrom` restricts to listed ids.
+ *   - Humans (Slack user ids, "U…") are default-DENY. The sender's id must be
+ *     listed in `allowFrom`. An empty `allowFrom` admits nobody — opting a
+ *     channel in does nothing until you populate its `allowFrom`.
  *
- *   - Bots (Slack bot ids, "B…") are default-deny. The bot's id must be
- *     explicitly listed in `allowFrom` for delivery. Empty `allowFrom`
- *     blocks all bots, populated `allowFrom` blocks any bot whose id is
- *     not on the list.
+ *     (Upstream made humans default-ALLOW: an empty `allowFrom` on an opted-in
+ *     channel let ANY human in the channel trigger the agent via @mention. Next
+ *     to a `--dangerously-skip-permissions` agent with Slack/Asana/filesystem
+ *     access, an empty allowlist must mean "no one", not "everyone".)
+ *
+ *   - Bots (Slack bot ids, "B…") are default-deny, unchanged from upstream. The
+ *     bot's id must be explicitly listed in `allowFrom` for delivery.
  *
  * Both senders still respect `requireMention`.
  */
@@ -33,11 +38,8 @@ export function decideChannelPolicy(
 ): 'deliver' | 'drop' {
   if (!policy) return 'drop'
   const allowFrom = policy.allowFrom ?? []
-  if (isBot) {
-    if (!allowFrom.includes(senderId)) return 'drop'
-  } else if (allowFrom.length > 0 && !allowFrom.includes(senderId)) {
-    return 'drop'
-  }
+  // Fail-closed for both humans and bots: explicit allowFrom membership required.
+  if (!allowFrom.includes(senderId)) return 'drop'
   if (policy.requireMention && !isMention) return 'drop'
   return 'deliver'
 }

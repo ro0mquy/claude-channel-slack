@@ -12,13 +12,16 @@ const policy = (over: Partial<ChannelPolicy> = {}): ChannelPolicy => ({
   ...over,
 })
 
-describe('decideChannelPolicy — humans (default-allow)', () => {
+describe('decideChannelPolicy — humans (fail-closed: explicit allowFrom required)', () => {
   test('drops when channel has no policy at all', () => {
     expect(decideChannelPolicy(undefined, HUMAN, true, false)).toBe('drop')
   })
 
-  test('delivers with empty allowFrom (default-allow humans)', () => {
-    expect(decideChannelPolicy(policy(), HUMAN, true, false)).toBe('deliver')
+  test('drops with empty allowFrom (fail-closed — the headline hardening change)', () => {
+    // Hardening change vs. upstream: an empty allowFrom on an opted-in channel
+    // used to default-ALLOW every human. It now admits NOBODY. Opting a channel
+    // in does nothing until you populate allowFrom with the client's user id.
+    expect(decideChannelPolicy(policy(), HUMAN, true, false)).toBe('drop')
   })
 
   test('delivers when human is on populated allowFrom', () => {
@@ -33,8 +36,16 @@ describe('decideChannelPolicy — humans (default-allow)', () => {
     expect(decideChannelPolicy(policy({ requireMention: true, allowFrom: [HUMAN] }), HUMAN, false, false)).toBe('drop')
   })
 
-  test('delivers when requireMention=true and isMention=true', () => {
-    expect(decideChannelPolicy(policy({ requireMention: true }), HUMAN, true, false)).toBe('deliver')
+  test('drops listed human when requireMention=true but isMention=false', () => {
+    expect(decideChannelPolicy(policy({ requireMention: true, allowFrom: [HUMAN] }), HUMAN, false, false)).toBe('drop')
+  })
+
+  test('delivers listed human when requireMention=true and isMention=true', () => {
+    expect(decideChannelPolicy(policy({ requireMention: true, allowFrom: [HUMAN] }), HUMAN, true, false)).toBe('deliver')
+  })
+
+  test('drops human with empty allowFrom even when mentioning (fail-closed)', () => {
+    expect(decideChannelPolicy(policy({ requireMention: true, allowFrom: [] }), HUMAN, true, false)).toBe('drop')
   })
 })
 

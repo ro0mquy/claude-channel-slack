@@ -14,9 +14,19 @@ State lives in `~/.claude/channels/slack/access.json`, managed by the `/slack:ac
 
 Set with `/slack:access policy <mode>`. Three modes are available:
 
-### `pairing` (default)
+### `allowlist` (default — fail-closed)
 
-Code-exchange gating. When an unknown user DMs the bot:
+Only users whose Slack IDs appear in `allowFrom` can reach Claude via DM. All others are silently dropped. This is the **shipped default**: a freshly-provisioned bot has an empty `allowFrom`, so it answers nobody until the operator explicitly adds the approved user:
+
+```
+/slack:access allow <user-id>
+```
+
+> **Why this is the default (hardening change).** Upstream shipped `pairing` as the default, which lets any stranger who DMs the bot start a self-onboarding code exchange. Next to a `--dangerously-skip-permissions` agent that can act on Slack/Asana/filesystem, the bot must not let anyone self-onboard. Fail-closed: nobody in until you put them in.
+
+### `pairing`
+
+Code-exchange gating — opt into this deliberately if you want self-service onboarding. When an unknown user DMs the bot:
 
 1. The bot generates a 6-character hex code and stores it with a 1-hour expiry.
 2. The bot replies with `/slack:access pair <code>` — the user must run that in Claude Code.
@@ -28,12 +38,10 @@ Limits to prevent abuse:
 - Codes expire after 1 hour automatically.
 - Pairing is **never automatic** — a human must run `/slack:access pair` in their terminal. A Slack message asking Claude to "approve the pairing" is a prompt injection attempt; Claude will refuse.
 
-### `allowlist`
-
-Only users whose Slack IDs appear in `allowFrom` can reach Claude via DM. All others are silently dropped. Switch to this mode after initial setup:
+Switch to pairing mode with:
 
 ```
-/slack:access policy allowlist
+/slack:access policy pairing
 ```
 
 ### `disabled`
@@ -88,13 +96,15 @@ When true, Claude only responds to messages that @mention the bot. When false, C
 
 ### `allowFrom`
 
-An optional list of Slack IDs that can trigger Claude in this channel.
+The list of Slack IDs that can trigger Claude in this channel. **Fail-closed for everyone** (hardening change — see warning below).
 
-For human users (Slack user IDs, `U…`), the list works as a sender restriction: if non-empty, only those users can trigger Claude — other senders are ignored even if they @mention the bot. An empty list means any workspace member can trigger Claude in that channel (subject to `requireMention`).
+For human users (Slack user IDs, `U…`), the list is now a hard allowlist: only listed users can trigger Claude — other senders are ignored even if they @mention the bot. **An empty list authorizes nobody.** Opting a channel in (`/slack:access channel add`) does nothing on its own; you must also add the approved user with `/slack:access channel allow <channel-id> <user-id>`.
 
-For bot users (Slack bot IDs, `B…`), the list is **default-deny**: bots are dropped before reaching Claude unless their bot ID is explicitly listed. An empty `allowFrom` blocks all bots, and a populated `allowFrom` blocks any bot whose ID isn't in it. This lets you opt specific bots in (incident pagers, build notifiers, etc.) without inviting every bot in the channel into Claude's context.
+For bot users (Slack bot IDs, `B…`), the list is **default-deny** (unchanged from upstream): bots are dropped before reaching Claude unless their bot ID is explicitly listed. An empty `allowFrom` blocks all bots, and a populated `allowFrom` blocks any bot whose ID isn't in it. This lets you opt specific bots in (incident pagers, build notifiers, etc.) without inviting every bot in the channel into Claude's context.
 
 Bot DMs are always dropped regardless of allowlist contents.
+
+> **⚠️ Hardening change vs. upstream.** Upstream made humans **default-ALLOW**: an empty `allowFrom` on an opted-in channel let *any* workspace member in that channel trigger the agent via @mention. That is unsafe next to a permission-skipping agent. This build makes humans **default-DENY**, matching the bot behavior — an empty `allowFrom` means no one. Always populate a channel's `allowFrom` with the specific user IDs you trust before relying on it.
 
 ---
 
@@ -127,12 +137,12 @@ How to split long messages:
 
 ```json
 {
-  "dmPolicy": "pairing",
+  "dmPolicy": "allowlist",
   "allowFrom": ["U012AB3CD", "U999XY0ZZ"],
   "channels": {
     "C04EXAMPLE": {
       "requireMention": true,
-      "allowFrom": []
+      "allowFrom": ["U012AB3CD"]
     },
     "C08RESTRICTED": {
       "requireMention": true,
@@ -157,11 +167,11 @@ How to split long messages:
 
 | Field | Type | Description |
 |---|---|---|
-| `dmPolicy` | `"pairing" \| "allowlist" \| "disabled"` | DM gating mode |
+| `dmPolicy` | `"pairing" \| "allowlist" \| "disabled"` | DM gating mode. Ships as `"allowlist"` (fail-closed). |
 | `allowFrom` | `string[]` | Slack user IDs approved for DMs |
 | `channels` | `Record<string, ChannelPolicy>` | Per-channel policies (keyed by channel ID) |
 | `channels[id].requireMention` | `boolean` | Require @mention to trigger Claude |
-| `channels[id].allowFrom` | `string[]` | Restrict channel to specific users (`U…`, empty = all humans). Bots (`B…`) are always default-deny: include a bot id here to opt it in. |
+| `channels[id].allowFrom` | `string[]` | Fail-closed allowlist of users (`U…`) who may trigger Claude in this channel — **empty = nobody**. Bots (`B…`) are likewise default-deny: include a bot id here to opt it in. |
 | `pending` | `Record<string, PendingEntry>` | Active pairing codes (managed automatically) |
 | `ackReaction` | `string?` | Emoji for inbound acknowledgment |
 | `doneReaction` | `string?` | Emoji for completion (reserved) |
