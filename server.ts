@@ -43,6 +43,13 @@ const LOCK_FILE = join(STATE_DIR, 'plugin.lock')
 // carry secrets (e.g. a monitoring webhook token embedded in an alert URL), so
 // this is opt-in and its output must be treated as sensitive. Each line:
 // { logged_at, handler, rendered, raw }.
+//
+// ⚠️ NEVER enable SLACK_INBOUND_LOG on a client / production box. It writes
+// full raw Slack payloads — message bodies, file URLs, and any secrets they
+// embed — to a plaintext file. It exists only for local renderer debugging on
+// a throwaway workspace. Leave it unset. If you must capture a payload to add a
+// fixture, do it locally, scrub secrets out of the captured event, and delete
+// the log file afterward.
 const INBOUND_LOG = process.env.SLACK_INBOUND_LOG ?? ''
 
 function logInbound(handler: string, raw: unknown): void {

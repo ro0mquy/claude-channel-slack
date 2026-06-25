@@ -449,6 +449,7 @@ Runtime state:
 - **Pairing never auto-picks** — even with a single pending code, `/slack-channel:access pair` requires the explicit code. Prevents an attacker from seeding one pending entry and getting it auto-approved via prompt injection.
 - **Permission relay is DM-only** — approval buttons never go to channel members, only to users on the DM allowlist.
 - **Orphan watchdog** — the server exits cleanly if its parent Claude Code process dies, preventing zombies that hold the Socket Mode token hostage.
+- **Raw-inbound debug log is off by default** — `SLACK_INBOUND_LOG` writes full raw Slack payloads (message bodies, file URLs, embedded secrets) to a plaintext file. It is a local renderer-debugging tool only. **⚠️ Never set it on a client or production box.** Leave it unset; if you must capture a payload to build a fixture, do it on a throwaway workspace, scrub secrets, and delete the log afterward.
 
 ---
 
@@ -464,7 +465,7 @@ Check `/mcp` shows `slack-channel · ✓ connected`. Verify the Slack app has Me
 The channel isn't opted in. Run `/slack-channel:access channel add <channelId>` to allow @mentions in that channel.
 
 **Bot/alert messages arrive empty or as `(attachment)`**
-Apps that post via legacy `attachments[]` (VictorOps, Google Cloud Monitoring) or Block Kit `blocks[]` often leave the top-level `text` empty. `render.ts` flattens all three sources, so the content should come through. If a specific payload still renders empty, capture the raw event by setting `SLACK_INBOUND_LOG=<path>` (off by default — the file holds raw events and may contain secrets), reproduce it, then add the captured event as a fixture (see `fixtures/README.md`) and extend `render.ts` to cover it.
+Apps that post via legacy `attachments[]` (VictorOps, Google Cloud Monitoring) or Block Kit `blocks[]` often leave the top-level `text` empty. `render.ts` flattens all three sources, so the content should come through. If a specific payload still renders empty, capture the raw event by setting `SLACK_INBOUND_LOG=<path>` (off by default — the file holds raw events and may contain secrets; **never enable it on a client or production box**, only on a local throwaway workspace, and delete the file after), reproduce it, then add the captured event as a fixture (see `fixtures/README.md`) and extend `render.ts` to cover it.
 
 **Thread subagent has no memory of prior conversation**
 Check `~/.config/claude-slack/threads.json` has an entry for that `thread_ts`. If missing, the dispatcher will spawn a fresh agent. If present but the agent transcript is missing (rare — would happen if `~/.claude/projects/` was cleared), the dispatcher falls back to a new subagent and posts a notice in the thread.
