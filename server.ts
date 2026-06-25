@@ -4,7 +4,7 @@
  *
  * Self-contained MCP server with full access control: pairing, allowlists,
  * per-channel policies with mention-triggering. State lives in
- * ~/.claude/channels/slack/ — managed by the /slack:access skill.
+ * ~/.config/claude-slack/ — managed by the /slack:access skill.
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
@@ -25,7 +25,11 @@ import { join, sep, extname, basename } from 'path'
 import { decideChannelPolicy, isBotDMBlocked, type ChannelPolicy } from './gate.ts'
 import { renderSlackMessage } from './render.ts'
 
-const STATE_DIR = process.env.SLACK_STATE_DIR ?? join(homedir(), '.claude', 'channels', 'slack')
+// State dir default lives OUTSIDE ~/.claude. Recent Claude Code (2.1.187+)
+// treats paths under ~/.claude as protected and prompts for confirmation on
+// reads/writes there — which stalls an unattended dispatcher (upstream issue
+// #3). Default to a non-protected location; override with SLACK_STATE_DIR.
+const STATE_DIR = process.env.SLACK_STATE_DIR ?? join(homedir(), '.config', 'claude-slack')
 const ACCESS_FILE = join(STATE_DIR, 'access.json')
 const APPROVED_DIR = join(STATE_DIR, 'approved')
 const ENV_FILE = join(STATE_DIR, '.env')
@@ -55,7 +59,7 @@ function logInbound(handler: string, raw: unknown): void {
 const MAX_CHUNK_LIMIT = 3900
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
 
-// Load ~/.claude/channels/slack/.env into process.env. Real env wins.
+// Load ~/.config/claude-slack/.env into process.env. Real env wins.
 try {
   chmodSync(ENV_FILE, 0o600)
   for (const line of readFileSync(ENV_FILE, 'utf8').split('\n')) {
@@ -270,9 +274,9 @@ const mcp = new Server(
       '',
       '## Per-thread dispatch (IMPORTANT)',
       '',
-      'Every inbound <channel source="slack"> event should be dispatched to a dedicated subagent scoped to the Slack thread_ts, so unrelated conversations stay isolated. Invoke the /slack-channel:threads skill to handle this dispatch — it maintains a persistent thread_ts → agent_id mapping in ~/.claude/channels/slack/threads.json and uses the Agent tool to spawn new thread subagents or SendMessage to resume existing ones.',
+      'Every inbound <channel source="slack"> event should be dispatched to a dedicated subagent scoped to the Slack thread_ts, so unrelated conversations stay isolated. Invoke the /slack-channel:threads skill to handle this dispatch — it maintains a persistent thread_ts → agent_id mapping in ~/.config/claude-slack/threads.json and uses the Agent tool to spawn new thread subagents or SendMessage to resume existing ones.',
       '',
-      'The threads skill also handles channel-to-repo routing via ~/.claude/channels/slack/routes.json. Different Slack channels can be mapped to different repo paths — the dispatcher spawns each subagent with its channel\'s target project context, so one bot can serve many repos.',
+      'The threads skill also handles channel-to-repo routing via ~/.config/claude-slack/routes.json. Different Slack channels can be mapped to different repo paths — the dispatcher spawns each subagent with its channel\'s target project context, so one bot can serve many repos.',
       '',
       'Do NOT reply to Slack directly from the main session. The dispatched subagent calls the reply tool. Your role on the main session is: read the inbound event, invoke /slack-channel:threads, done.',
       '',

@@ -12,10 +12,10 @@ Optional deeper check: the dispatcher session's `/mcp` panel would show `slack-c
 
 Check file presence and permissions:
 
-- `~/.claude/channels/slack/.env` exists? Expected chmod `0600`.
-- `~/.claude/channels/slack/access.json` parseable JSON?
-- `~/.claude/channels/slack/routes.json` parseable JSON?
-- `~/.claude/channels/slack/threads.json` parseable JSON (if present)?
+- `~/.config/claude-slack/.env` exists? Expected chmod `0600`.
+- `~/.config/claude-slack/access.json` parseable JSON?
+- `~/.config/claude-slack/routes.json` parseable JSON?
+- `~/.config/claude-slack/threads.json` parseable JSON (if present)?
 
 Report any anomalies (missing file, bad permissions, malformed JSON).
 
