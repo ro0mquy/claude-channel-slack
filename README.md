@@ -385,6 +385,8 @@ When Claude needs a tool approval while you're away from the terminal, the plugi
 
 Powered by the `claude/channel/permission` MCP capability.
 
+> **🚨 Trust boundary — keep the DM allowlist to the client only.** This plugin is designed to run next to a Claude Code agent launched with `--dangerously-skip-permissions` (or one whose permission prompts are relayed here). Anyone on the DM `allowFrom` list can **approve or deny tool calls** on that agent — i.e. authorize it to run commands, write files, and act on Slack/Asana/the filesystem on the operator's behalf. The DM `allowFrom` is therefore a remote-control list, not just a "who can chat" list. Put **only the client** (and anyone you would hand the keyboard to) on it. Never add a teammate, a shared bot, or a convenience account "just to help." Review `allowFrom` before going live and after any change.
+
 ---
 
 ## MCP Tool Reference
